@@ -195,6 +195,8 @@ class DaytonaTools(Toolkit):
 
             # Create new sandbox if none found
             if sandbox is None:
+                if not self.auto_create_sandbox:
+                    raise RuntimeError("No existing Daytona sandbox found and auto_create_sandbox is disabled.")
                 sandbox = self._create_new_sandbox(agent)
                 # Store sandbox ID for persistent sandboxes
                 if self.persistent and hasattr(agent, "session_state"):

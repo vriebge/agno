@@ -115,6 +115,23 @@ class TestDaytonaTools:
             _ = tools._get_or_create_sandbox(mock_agent)
             assert mock_client.create.call_count == 2  # Called twice
 
+    @pytest.mark.parametrize("sandbox_id", [None, "missing-sandbox"])
+    def test_does_not_create_sandbox_when_disabled(self, mock_daytona, mock_agent, sandbox_id):
+        mock_client, _, _, _ = mock_daytona
+        mock_client.get.side_effect = RuntimeError("sandbox not found")
+
+        with patch.dict("os.environ", {"DAYTONA_API_KEY": "test-key"}):
+            tools = DaytonaTools(
+                persistent=False,
+                sandbox_id=sandbox_id,
+                auto_create_sandbox=False,
+            )
+
+            with pytest.raises(RuntimeError, match="auto_create_sandbox is disabled"):
+                tools._get_or_create_sandbox(mock_agent)
+
+        mock_client.create.assert_not_called()
+
     def test_run_python_code(self, mock_daytona, mock_agent):
         """Test run_code method with Python code."""
         mock_client, mock_sandbox, mock_process, _ = mock_daytona
