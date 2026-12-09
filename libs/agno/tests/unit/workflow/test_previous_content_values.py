@@ -8,6 +8,7 @@ import pytest
 from agno.workflow.parallel import Parallel
 from agno.workflow.step import Step
 from agno.workflow.types import StepInput, StepOutput, StepType
+from agno.workflow.workflow import Workflow
 
 
 def summarize(step_input: StepInput) -> StepOutput:
@@ -100,3 +101,30 @@ def test_next_step_input_after_parallel_preserves_falsy_values():
     )
 
     assert step._get_deepest_content_from_step_output(parallel_output) == "=== count ===\n0\n\n=== approved ===\nFalse"
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_unnamed_parallel_groups_keep_earlier_nested_outputs(async_mode):
+    def reader(name, content):
+        return Step(name=name, executor=lambda _: StepOutput(step_name=name, content=content))
+
+    def combine(step_input):
+        details = [step_input.get_step_content(name) for name in ("venue", "time", "catering", "access")]
+        return StepOutput(content="|".join(str(detail) for detail in details))
+
+    workflow = Workflow(
+        name="parallel-output-regression",
+        steps=[
+            Parallel(reader("venue", "Cedar Room"), reader("time", "09:30")),
+            Parallel(reader("catering", "Tea and fruit"), reader("access", "Lift access")),
+            Step(name="combine", executor=combine),
+        ],
+    )
+    if async_mode:
+        import asyncio
+
+        result = asyncio.run(workflow.arun("Prepare the invitation"))
+    else:
+        result = workflow.run("Prepare the invitation")
+
+    assert result.content == "Cedar Room|09:30|Tea and fruit|Lift access"
